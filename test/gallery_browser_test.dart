@@ -7,6 +7,7 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kalaxhibit/features/gallery/data/api_config.dart';
@@ -185,6 +186,42 @@ void main() {
       } finally {
         semantics.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'browser history returns to the gallery without a second animation',
+    (tester) async {
+      final client = MockClient((_) async => _artworkResponse);
+      addTearDown(client.close);
+      await _pumpGallery(tester, client);
+      await tester.pumpAndSettle();
+      await _revealPainting(tester);
+      final card = find.byType(ArtworkCard);
+      final cardPosition = tester.getTopLeft(card);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      final backButton = find.text('Back to gallery');
+      final detail = tester.element(backButton);
+      final route = ModalRoute.of(detail)!;
+      expect(route.transitionDuration, Duration.zero);
+      expect(route.reverseTransitionDuration, Duration.zero);
+
+      final history = GoRouter.of(detail).routeInformationProvider;
+      await history.didPushRouteInformation(
+        RouteInformation(uri: Uri(path: '/')),
+      );
+      await tester.pumpAndSettle();
+      expect(backButton, findsNothing);
+      expect(card, findsOneWidget);
+      expect(tester.getTopLeft(card), cardPosition);
+
+      await history.didPushRouteInformation(
+        RouteInformation(uri: Uri(path: '/artwork/42')),
+      );
+      await tester.pumpAndSettle();
+      expect(backButton, findsOneWidget);
     },
   );
 }

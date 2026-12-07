@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,9 +17,13 @@ GoRouter createAppRouter() {
           GoRoute(
             path: 'artwork/:id',
             name: ArtworkDetailScreen.routeName,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final id = int.tryParse(state.pathParameters['id'] ?? '');
-              return ArtworkDetailRoute(artworkId: id);
+              final detail = ArtworkDetailRoute(artworkId: id);
+              // Mobile browsers animate history gestures themselves.
+              return kIsWeb
+                  ? NoTransitionPage<void>(key: state.pageKey, child: detail)
+                  : MaterialPage<void>(key: state.pageKey, child: detail);
             },
           ),
         ],
