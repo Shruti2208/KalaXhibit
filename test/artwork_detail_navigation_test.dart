@@ -148,4 +148,59 @@ void main() {
     expect(notes.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('opening an artwork URL loads its catalogue record', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.defaultRouteNameTestValue = '/artwork/42';
+    addTearDown(
+      tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+    );
+    final paths = <String>[];
+    final client = MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.url.path.endsWith('/42')) {
+        expect(request.url.queryParameters['indent'], '0');
+      }
+      return http.Response(
+        jsonEncode(
+          request.url.path.endsWith('/42')
+              ? {
+                  'data': {
+                    'id': 42,
+                    'title': 'Shared painting',
+                    'description': 'A catalogue note retrieved by ID.',
+                    'share_license_status': 'CC0',
+                  },
+                }
+              : {
+                  'info': {'total': 0},
+                  'data': [],
+                },
+        ),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          artworkRepositoryProvider.overrideWithValue(
+            ArtworkRepository(client),
+          ),
+        ],
+        child: const KalaXhibitApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(paths, contains('/api/artworks/42'));
+    expect(find.text('Shared painting'), findsOneWidget);
+    expect(find.text('A catalogue note retrieved by ID.'), findsOneWidget);
+
+    await tester.tap(find.text('Back to gallery'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArtworkDetailScreen), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Search'), findsOneWidget);
+  });
 }

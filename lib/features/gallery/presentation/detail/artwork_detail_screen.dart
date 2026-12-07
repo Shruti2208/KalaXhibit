@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../theme/app_theme.dart';
@@ -9,12 +10,10 @@ class ArtworkDetailScreen extends StatelessWidget {
 
   final Artwork artwork;
 
+  static const routeName = 'artwork';
+
   static void open(BuildContext context, Artwork artwork) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (context) => ArtworkDetailScreen(artwork: artwork),
-      ),
-    );
+    context.goNamed(routeName, pathParameters: {'id': artwork.id.toString()});
   }
 
   @override
@@ -60,6 +59,7 @@ class ArtworkDetailScreen extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: TextButton.icon(
+                            autofocus: true,
                             onPressed: () => Navigator.of(context).pop(),
                             style: TextButton.styleFrom(
                               foregroundColor: AppTheme.heroGold,
@@ -73,7 +73,10 @@ class ArtworkDetailScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Divider(height: 1, color: AppTheme.heroPanelBorder),
+                        const Divider(
+                          height: 1,
+                          color: AppTheme.heroPanelBorder,
+                        ),
                         SizedBox(height: wide ? 40 : 24),
                         if (wide)
                           Row(
@@ -136,6 +139,7 @@ class _ArtworkHeading extends StatelessWidget {
         ),
         Semantics(
           header: true,
+          namesRoute: true,
           child: Text(
             artwork.title,
             style: AppTheme.heroTitle.copyWith(

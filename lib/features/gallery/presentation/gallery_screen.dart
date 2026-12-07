@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:kalaxhibit/features/gallery/presentation/state/gallery_view_model.dart';
@@ -25,7 +26,22 @@ class GalleryScreen extends ConsumerStatefulWidget {
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   final _collectionKey = GlobalKey();
+  final _collectionFocus = FocusNode(
+    debugLabel: 'Collection results',
+    skipTraversal: true,
+  );
   int _filterRequest = 0;
+
+  @override
+  void dispose() {
+    _collectionFocus.dispose();
+    super.dispose();
+  }
+
+  void _focusCollection() {
+    _collectionFocus.requestFocus();
+    _showCollection();
+  }
 
   Future<void> _filterByType(ArtworkType artworkType) async {
     final request = ++_filterRequest;
@@ -63,7 +79,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       builder: (context, constraints) {
         final intro = GalleryIntro(
           onSearch: (query) => ref.read(galleryProvider.notifier).search(query),
-          onExplore: _showCollection,
+          onExplore: _focusCollection,
         );
         final sidePadding = math.max(
           AppTheme.minimumGutter,
@@ -89,9 +105,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               child: Padding(
                 key: _collectionKey,
                 padding: EdgeInsets.fromLTRB(sidePadding, 26, sidePadding, 0),
-                child: CollectionHeader(
-                  query: galleryState?.query,
-                  onTypeChanged: _filterByType,
+                child: Focus(
+                  focusNode: _collectionFocus,
+                  child: CollectionHeader(
+                    query: galleryState?.query,
+                    onTypeChanged: _filterByType,
+                  ),
                 ),
               ),
             ),
@@ -115,6 +134,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 hasScrollBody: false,
                 child: Center(
                   child: CircularProgressIndicator(
+                    semanticsLabel: 'Loading collection',
                     color: AppTheme.heroTerracotta,
                     backgroundColor: AppTheme.heroSand,
                   ),
@@ -126,13 +146,18 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        isOffline
-                            ? 'You’re offline. Reconnect to load the collection.'
-                            : error is ArtworkRequestException &&
-                                  error.statusCode == 429
-                            ? 'The collection is busy. Please try again shortly.'
-                            : 'Couldn’t load the collection.',
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          isOffline
+                              ? 'You’re offline. Reconnect to load the collection.'
+                              : error is TimeoutException
+                              ? 'The collection took too long to respond. Try again.'
+                              : error is ArtworkRequestException &&
+                                    error.statusCode == 429
+                              ? 'The collection is busy. Please try again shortly.'
+                              : 'Couldn’t load the collection.',
+                        ),
                       ),
                       TextButton(
                         onPressed: () =>

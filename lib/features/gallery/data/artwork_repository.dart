@@ -7,6 +7,7 @@ import 'artwork_page.dart';
 import 'artwork_type.dart';
 import 'cached_page.dart';
 import 'api_config.dart';
+import 'artwork.dart';
 
 class ArtworkRepository {
   ArtworkRepository(this._client, {DateTime Function()? now})
@@ -16,6 +17,34 @@ class ArtworkRepository {
   final DateTime Function() _now;
   final _cache = <Uri, CachedPage>{};
   DateTime? _rateLimitedUntil;
+
+  Future<Artwork?> fetchArtwork(int id) async {
+    for (final cached in _cache.values) {
+      for (final artwork in cached.page.artworks) {
+        if (artwork.id == id) return artwork;
+      }
+    }
+
+    // Request compact JSON explicitly. The bare URL can fail on cross-origin requests.
+    final uri = Uri.https(ApiConfig.host, '${ApiConfig.artworksPath}$id', {
+      'indent': '0',
+    });
+    final response = await _client.get(uri).timeout(ApiConfig.requestTimeout);
+    if (response.statusCode == 404) return null;
+    final json = _decodeResponse(response);
+    if (json is! Map<String, dynamic> ||
+        json['data'] is! Map<String, dynamic>) {
+      throw const FormatException('Expected a Cleveland artwork record.');
+    }
+    final record = json['data'] as Map<String, dynamic>;
+    if (record['share_license_status'] != 'CC0') return null;
+
+    final artwork = Artwork.fromJson(record);
+    if (artwork == null || artwork.id != id) {
+      throw const FormatException('Unexpected Cleveland artwork ID.');
+    }
+    return artwork;
+  }
 
   Future<ArtworkPage> fetchPage({
     String query = '',
@@ -102,7 +131,10 @@ class ArtworkRepository {
 
   Future<ArtworkPage> _fetchFromNetwork(Uri uri, int offset) async {
     final response = await _client.get(uri).timeout(ApiConfig.requestTimeout);
+    return ArtworkPage.fromJson(_decodeResponse(response), offset: offset);
+  }
 
+  Object? _decodeResponse(http.Response response) {
     if (response.statusCode != 200) {
       if (response.statusCode == 429) {
         _rateLimitedUntil = _now().add(ApiConfig.rateLimitCooldown);
@@ -111,10 +143,7 @@ class ArtworkRepository {
     }
 
     // Invalid JSON propagates as an error and never replaces a cached page.
-    final responseText = utf8.decode(response.bodyBytes);
-    final json = jsonDecode(responseText);
-
-    return ArtworkPage.fromJson(json, offset: offset);
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 }
 

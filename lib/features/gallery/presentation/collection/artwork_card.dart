@@ -49,47 +49,53 @@ class ArtworkCard extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: () => ArtworkDetailScreen.open(context, artwork),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: (aspectRatio ?? 1.25).clamp(0.65, 2.4).toDouble(),
-                child: ColoredBox(color: AppTheme.heroPanel, child: image),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            focusColor: AppTheme.heroGold.withAlpha(90),
+            onTap: () => ArtworkDetailScreen.open(context, artwork),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: (aspectRatio ?? 1.25)
+                      .clamp(0.65, 2.4)
+                      .toDouble(),
+                  child: ColoredBox(color: AppTheme.heroPanel, child: image),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            artwork.title,
-                            style: AppTheme.artworkLabelTitle,
-                          ),
-                          if (caption.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(caption, style: AppTheme.artworkLabelCredit),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              artwork.title,
+                              style: AppTheme.artworkLabelTitle,
+                            ),
+                            if (caption.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(caption, style: AppTheme.artworkLabelCredit),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.chevron_right,
-                      color: AppTheme.heroSoftIvory,
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.chevron_right,
+                        color: AppTheme.heroSoftIvory,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

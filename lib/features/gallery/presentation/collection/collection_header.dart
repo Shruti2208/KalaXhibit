@@ -34,6 +34,7 @@ class _CollectionHeaderState extends State<CollectionHeader> {
       children: [
         Semantics(
           header: true,
+          liveRegion: true,
           child: Text(switch (searchTerm) {
             null => 'Collection',
             '' => 'Explore the collection',

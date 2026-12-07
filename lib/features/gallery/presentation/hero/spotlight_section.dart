@@ -39,12 +39,15 @@ class _SpotlightSlotState extends State<SpotlightSlot> {
         excluding: !visible,
         child: IgnorePointer(
           ignoring: !visible,
-          child: AnimatedOpacity(
-            opacity: visible ? 1 : 0,
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
-            child: SpotlightSection(artworks: artworks),
+          child: ExcludeSemantics(
+            excluding: !visible,
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              child: SpotlightSection(artworks: artworks),
+            ),
           ),
         ),
       ),
@@ -135,6 +138,7 @@ class _SpotlightSectionState extends State<SpotlightSection> {
               constraints.maxHeight - 2 * frameWidth,
             ),
           ).destination;
+          if (fitted.isEmpty) return const SizedBox.shrink();
 
           return AnimatedSwitcher(
             duration: MediaQuery.disableAnimationsOf(context)
@@ -189,18 +193,22 @@ class _SpotlightSectionState extends State<SpotlightSection> {
         const SizedBox(height: 12),
         Material(
           color: Colors.transparent,
-          child: InkWell(
-            onTap: () => ArtworkDetailScreen.open(context, artwork),
-            child: Column(
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 660),
-                  child: image,
-                ),
-                const SizedBox(height: 14),
-                details,
-                const Text('View artwork', style: AppTheme.spotlightLabel),
-              ],
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              focusColor: AppTheme.heroGold.withAlpha(90),
+              onTap: () => ArtworkDetailScreen.open(context, artwork),
+              child: Column(
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 660),
+                    child: image,
+                  ),
+                  const SizedBox(height: 14),
+                  details,
+                  const Text('View artwork', style: AppTheme.spotlightLabel),
+                ],
+              ),
             ),
           ),
         ),

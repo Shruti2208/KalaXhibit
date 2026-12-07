@@ -73,6 +73,18 @@ class _ArtworkImageState extends ConsumerState<ArtworkImage> {
       widget.uri.toString(),
       webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
     );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Flutter's HTML image renderer divides by zero when its box collapses.
+        if (constraints.maxWidth == 0 || constraints.maxHeight == 0) {
+          return const SizedBox.shrink();
+        }
+        return _buildImage(provider);
+      },
+    );
+  }
+
+  Widget _buildImage(NetworkImage provider) {
     return Image(
       key: ValueKey((widget.uri, _attempt)),
       image: kIsWeb ? _ArtworkNetworkImage(provider) : provider,
