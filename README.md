@@ -4,6 +4,8 @@ KalaXhibit is a Flutter Web gallery for exploring the Cleveland Museum of Art’
 
 The name KalaXhibit combines *kala* (the Hindi word for art) with *exhibit*.
 
+[Explore the live gallery](https://shruti2208.github.io/KalaXhibit/)
+
 ![KalaXhibit homepage with keyword search and Portrait of a Family Playing Music in the Collection Spotlight](docs/screenshots/gallery.jpg)
 
 ## Run locally
