@@ -61,7 +61,7 @@ class EmptyCollection extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 isSearching
-                    ? 'No artworks match your search. Try a different keyword.'
+                    ? 'No artworks match. Try a different keyword or artwork type.'
                     : 'There are no artworks to display right now.',
                 textAlign: TextAlign.center,
                 style: AppTheme.heroBody,

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../theme/app_theme.dart';
 import '../data/artwork_repository.dart';
+import '../data/artwork_type.dart';
+import 'collection/collection_header.dart';
 import 'collection/collection_section.dart';
 import 'collection/empty_collection.dart';
 import 'connectivity/browser_online_provider.dart';
@@ -23,6 +25,15 @@ class GalleryScreen extends ConsumerStatefulWidget {
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   final _collectionKey = GlobalKey();
+  int _filterRequest = 0;
+
+  Future<void> _filterByType(ArtworkType artworkType) async {
+    final request = ++_filterRequest;
+    await ref.read(galleryProvider.notifier).filterByType(artworkType);
+    if (!mounted || request != _filterRequest) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && request == _filterRequest) _showCollection();
+  }
 
   void _showCollection() {
     final collection = _collectionKey.currentContext;
@@ -41,7 +52,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   Widget build(BuildContext context) {
     final gallery = ref.watch(galleryProvider);
     final isOffline = ref.watch(browserOnlineProvider).asData?.value == false;
-    final galleryState = gallery.asData?.value;
+    final galleryState = gallery.isLoading ? null : gallery.asData?.value;
     final artworks = galleryState?.page.artworks;
     final showSpotlight =
         galleryState?.isBrowsing == true &&
@@ -51,7 +62,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final intro = GalleryIntro(
-          searchLocked: gallery.isLoading || galleryState?.busy == true,
           onSearch: (query) => ref.read(galleryProvider.notifier).search(query),
           onExplore: _showCollection,
         );
@@ -75,7 +85,16 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: SizedBox(key: _collectionKey)),
+            SliverToBoxAdapter(
+              child: Padding(
+                key: _collectionKey,
+                padding: EdgeInsets.fromLTRB(sidePadding, 26, sidePadding, 0),
+                child: CollectionHeader(
+                  query: galleryState?.query,
+                  onTypeChanged: _filterByType,
+                ),
+              ),
+            ),
             if (galleryState != null &&
                 (isOffline || galleryState.page.isStale))
               SliverToBoxAdapter(
@@ -91,6 +110,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 ),
               ),
             gallery.when(
+              skipLoadingOnRefresh: false,
               loading: () => const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(

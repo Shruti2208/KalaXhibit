@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/artwork_page.dart';
 import '../../data/artwork_repository_provider.dart';
+import '../../data/artwork_type.dart';
 import 'gallery_state.dart';
 
 final galleryProvider = AsyncNotifierProvider<GalleryViewModel, GalleryState>(
@@ -12,37 +13,51 @@ final galleryProvider = AsyncNotifierProvider<GalleryViewModel, GalleryState>(
 
 class GalleryViewModel extends AsyncNotifier<GalleryState> {
   String _lastSubmittedQuery = '';
+  ArtworkType _artworkType = ArtworkType.all;
+  bool _bypassCacheOnBuild = false;
 
   @override
   Future<GalleryState> build() async {
     final repository = ref.watch(artworkRepositoryProvider);
-    _lastSubmittedQuery = '';
-    final page = await repository.fetchPage();
-    return GalleryState(page: page, query: '');
+    final query = _lastSubmittedQuery;
+    final artworkType = _artworkType;
+    final bypassCache = _bypassCacheOnBuild;
+    _bypassCacheOnBuild = false;
+    final page = await repository.fetchPage(
+      query: query,
+      artworkType: artworkType,
+      bypassCache: bypassCache,
+    );
+    return GalleryState(page: page, query: query, artworkType: artworkType);
   }
 
-  Future<void> search(String query, {bool bypassCache = false}) async {
-    if (state.isLoading || state.asData?.value.busy == true) return;
-
+  Future<void> search(
+    String query, {
+    ArtworkType? artworkType,
+    bool bypassCache = false,
+  }) async {
     final submittedQuery = query.trim();
-    _lastSubmittedQuery = submittedQuery;
-    final repository = ref.read(artworkRepositoryProvider);
-
-    state = const AsyncLoading<GalleryState>();
+    final submittedType = artworkType ?? _artworkType;
+    if (!state.isLoading ||
+        submittedQuery != _lastSubmittedQuery ||
+        submittedType != _artworkType ||
+        bypassCache) {
+      _lastSubmittedQuery = submittedQuery;
+      _artworkType = submittedType;
+      _bypassCacheOnBuild = bypassCache;
+      // Rebuilding discards the previous fetch, including the initial load.
+      ref.invalidateSelf(asReload: true);
+    }
 
     try {
-      final page = await repository.fetchPage(
-        query: submittedQuery,
-        bypassCache: bypassCache,
-      );
-      if (!ref.mounted) return;
-
-      state = AsyncData(GalleryState(page: page, query: submittedQuery));
-    } catch (error, stackTrace) {
-      if (!ref.mounted) return;
-
-      state = AsyncError(error, stackTrace);
+      await future;
+    } catch (_) {
+      // The provider publishes the error for the gallery's Retry control.
     }
+  }
+
+  Future<void> filterByType(ArtworkType value) {
+    return search(_lastSubmittedQuery, artworkType: value);
   }
 
   Future<void> retry() {
@@ -51,13 +66,15 @@ class GalleryViewModel extends AsyncNotifier<GalleryState> {
 
   Future<void> refresh() async {
     final current = state.asData?.value;
-    if (current == null || current.busy) return;
+    if (state.isLoading || current == null || current.busy) return;
 
-    final repository = ref.read(artworkRepositoryProvider);
+    final requestRef = ref;
+    final repository = requestRef.read(artworkRepositoryProvider);
     state = AsyncData(
       GalleryState(
         page: current.page,
         query: current.query,
+        artworkType: current.artworkType,
         loadMoreFailed: current.loadMoreFailed,
         isRefreshing: true,
       ),
@@ -66,15 +83,22 @@ class GalleryViewModel extends AsyncNotifier<GalleryState> {
     try {
       final page = await repository.fetchPage(
         query: current.query,
+        artworkType: current.artworkType,
         bypassCache: true,
       );
-      if (!ref.mounted) return;
+      if (!requestRef.mounted) return;
       if (!page.isStale) {
-        state = AsyncData(GalleryState(page: page, query: current.query));
+        state = AsyncData(
+          GalleryState(
+            page: page,
+            query: current.query,
+            artworkType: current.artworkType,
+          ),
+        );
         return;
       }
     } catch (_) {
-      if (!ref.mounted) return;
+      if (!requestRef.mounted) return;
     }
 
     // A saved first page cannot replace all the pages already on screen.
@@ -82,6 +106,7 @@ class GalleryViewModel extends AsyncNotifier<GalleryState> {
       GalleryState(
         page: current.page.asStale(),
         query: current.query,
+        artworkType: current.artworkType,
         loadMoreFailed: current.loadMoreFailed,
       ),
     );
@@ -89,24 +114,31 @@ class GalleryViewModel extends AsyncNotifier<GalleryState> {
 
   Future<void> loadMore() async {
     final current = state.asData?.value;
-    if (current == null || current.busy) return;
+    if (state.isLoading || current == null || current.busy) return;
 
     final offset = current.page.nextOffset;
     if (offset == null) return;
 
-    final repository = ref.read(artworkRepositoryProvider);
+    final requestRef = ref;
+    final repository = requestRef.read(artworkRepositoryProvider);
     state = AsyncData(
-      GalleryState(page: current.page, query: current.query, loadingMore: true),
+      GalleryState(
+        page: current.page,
+        query: current.query,
+        artworkType: current.artworkType,
+        loadingMore: true,
+      ),
     );
 
     try {
       final nextPage = await repository.fetchPage(
         query: current.query,
+        artworkType: current.artworkType,
         offset: offset,
         bypassCache: current.loadMoreFailed,
       );
 
-      if (!ref.mounted) return;
+      if (!requestRef.mounted) return;
 
       final combinedPage = ArtworkPage(
         artworks: [...current.page.artworks, ...nextPage.artworks],
@@ -114,15 +146,22 @@ class GalleryViewModel extends AsyncNotifier<GalleryState> {
         isStale: current.page.isStale || nextPage.isStale,
       );
 
-      state = AsyncData(GalleryState(page: combinedPage, query: current.query));
+      state = AsyncData(
+        GalleryState(
+          page: combinedPage,
+          query: current.query,
+          artworkType: current.artworkType,
+        ),
+      );
     } catch (_) {
-      if (!ref.mounted) return;
+      if (!requestRef.mounted) return;
 
       // Keep the visible artworks and offset so Retry can request the same page.
       state = AsyncData(
         GalleryState(
           page: current.page,
           query: current.query,
+          artworkType: current.artworkType,
           loadMoreFailed: true,
         ),
       );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../theme/app_theme.dart';
 import '../../data/artwork.dart';
+import '../detail/artwork_detail_screen.dart';
 import '../shared/artwork_image.dart';
 
 class SpotlightSlot extends StatefulWidget {
@@ -186,14 +187,23 @@ class _SpotlightSectionState extends State<SpotlightSection> {
           ),
         ),
         const SizedBox(height: 12),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 660),
-            child: image,
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => ArtworkDetailScreen.open(context, artwork),
+            child: Column(
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 660),
+                  child: image,
+                ),
+                const SizedBox(height: 14),
+                details,
+                const Text('View artwork', style: AppTheme.spotlightLabel),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 14),
-        details,
         if (_slides.length > 1) ...[
           const SizedBox(height: 12),
           Row(

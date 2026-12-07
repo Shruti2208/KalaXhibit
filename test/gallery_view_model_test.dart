@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kalaxhibit/features/gallery/data/artwork_repository.dart';
 import 'package:kalaxhibit/features/gallery/data/artwork_repository_provider.dart';
+import 'package:kalaxhibit/features/gallery/data/artwork_type.dart';
 import 'package:kalaxhibit/features/gallery/presentation/state/gallery_state.dart';
 import 'package:kalaxhibit/features/gallery/presentation/state/gallery_view_model.dart';
 
@@ -91,7 +92,6 @@ void main() {
       expect(state().isRefreshing, isTrue);
       expect(state().page.artworks.map((a) => a.id), [1, 2]);
       await vm.refresh();
-      await vm.search('ignored');
       await vm.loadMore();
       pending.complete(http.Response('', 503));
       await refresh;
@@ -108,5 +108,148 @@ void main() {
       expect(state().page.nextOffset, 1);
       expect(offsets, ['0', '1', '0', '0', '0']);
     },
+  );
+
+  test(
+    'latest search replaces an earlier search and the initial load',
+    () async {
+      final initial = Completer<http.Response>();
+      final earlier = Completer<http.Response>();
+      final latest = Completer<http.Response>();
+      final client = MockClient((request) {
+        return switch (request.url.queryParameters['q']) {
+          'Monet' => earlier.future,
+          'Hurd' => latest.future,
+          _ => initial.future,
+        };
+      });
+      addTearDown(client.close);
+      final container = ProviderContainer.test(
+        overrides: [
+          artworkRepositoryProvider.overrideWithValue(
+            ArtworkRepository(client),
+          ),
+        ],
+      );
+      final queries = <String>[];
+      container.listen(galleryProvider, (_, next) {
+        if (next.asData case final data?) queries.add(data.value.query);
+      });
+      final initialLoad = container.read(galleryProvider.future);
+      final vm = container.read(galleryProvider.notifier);
+      final firstSearch = vm.search('Monet');
+      final secondSearch = vm.search(' Hurd ');
+
+      latest.complete(_artworkResponse(3));
+      await secondSearch;
+      expect((await initialLoad).query, 'Hurd');
+      earlier.complete(_artworkResponse(2));
+      initial.complete(http.Response('', 503));
+      await firstSearch;
+      await container.pump();
+
+      final state = container.read(galleryProvider).requireValue;
+      expect(state.query, 'Hurd');
+      expect(state.page.artworks.single.id, 3);
+      expect(queries, ['Hurd']);
+    },
+  );
+
+  for (final action in ['pagination', 'refresh']) {
+    test('a pending $action request cannot overwrite a search', () async {
+      final pending = Completer<http.Response>();
+      var browsingRequests = 0;
+      final client = MockClient((request) async {
+        if (request.url.queryParameters['q'] == 'Monet') {
+          return _artworkResponse(3);
+        }
+        if (browsingRequests++ == 0) return _artworkResponse(1, total: 2);
+        return pending.future;
+      });
+      addTearDown(client.close);
+      final container = ProviderContainer.test(
+        overrides: [
+          artworkRepositoryProvider.overrideWithValue(
+            ArtworkRepository(client),
+          ),
+        ],
+      );
+      await container.read(galleryProvider.future);
+      final vm = container.read(galleryProvider.notifier);
+      final previousRequest = action == 'pagination'
+          ? vm.loadMore()
+          : vm.refresh();
+
+      await vm.search('Monet');
+      pending.complete(_artworkResponse(2));
+      await previousRequest;
+
+      final state = container.read(galleryProvider).requireValue;
+      expect(state.query, 'Monet');
+      expect(state.page.artworks.single.id, 3);
+    });
+  }
+
+  test(
+    'artwork type follows the query through retries and pagination',
+    () async {
+      final requests = <(String?, String?, String?)>[];
+      final client = MockClient((request) async {
+        final parameters = request.url.queryParameters;
+        final type = parameters['type'];
+        final offset = parameters['skip'];
+        requests.add((parameters['q'], type, offset));
+        if (type == null) return _artworkResponse(1);
+        if (requests.length == 3) return http.Response('', 503);
+        return _artworkResponse(offset == '0' ? 2 : 3, total: 2);
+      });
+      addTearDown(client.close);
+      final container = ProviderContainer.test(
+        overrides: [
+          artworkRepositoryProvider.overrideWithValue(
+            ArtworkRepository(client),
+          ),
+        ],
+      );
+      await container.read(galleryProvider.future);
+      final vm = container.read(galleryProvider.notifier);
+      await vm.search('landscape');
+      await vm.filterByType(ArtworkType.painting);
+      expect(container.read(galleryProvider).hasError, isTrue);
+
+      await vm.retry();
+      await vm.loadMore();
+      GalleryState state() => container.read(galleryProvider).requireValue;
+      expect(state().query, 'landscape');
+      expect(state().artworkType, ArtworkType.painting);
+      expect(state().page.artworks.map((artwork) => artwork.id), [2, 3]);
+
+      await vm.refresh();
+      expect(state().page.artworks.single.id, 2);
+      await vm.filterByType(ArtworkType.all);
+      expect(state().query, 'landscape');
+      expect(state().artworkType, ArtworkType.all);
+      expect(state().page.artworks.single.id, 1);
+      expect(requests, [
+        (null, null, '0'),
+        ('landscape', null, '0'),
+        ('landscape', 'Painting', '0'),
+        ('landscape', 'Painting', '0'),
+        ('landscape', 'Painting', '1'),
+        ('landscape', 'Painting', '0'),
+      ]);
+    },
+  );
+}
+
+http.Response _artworkResponse(int id, {int total = 1}) {
+  return http.Response(
+    jsonEncode({
+      'info': {'total': total},
+      'data': [
+        {'id': id, 'title': 'Artwork $id'},
+      ],
+    }),
+    200,
   );
 }

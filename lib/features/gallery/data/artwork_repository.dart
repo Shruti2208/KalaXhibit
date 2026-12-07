@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'artwork_page.dart';
+import 'artwork_type.dart';
 import 'cached_page.dart';
 import 'api_config.dart';
 
@@ -18,6 +19,7 @@ class ArtworkRepository {
 
   Future<ArtworkPage> fetchPage({
     String query = '',
+    ArtworkType artworkType = ArtworkType.all,
     int offset = 0,
     int limit = ApiConfig.defaultPageSize,
     bool bypassCache = false,
@@ -41,6 +43,7 @@ class ArtworkRepository {
       'skip': offset.toString(),
       'limit': limit.toString(),
       'fields': ApiConfig.artworkFields,
+      'type': ?artworkType.apiValue,
     };
 
     final searchTerm = query.trim();

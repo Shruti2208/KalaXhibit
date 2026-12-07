@@ -6,6 +6,9 @@ class Artwork {
     this.dateLabel,
     this.imageUri,
     this.imageAspectRatio,
+    this.technique,
+    this.description,
+    this.creditLine,
   });
 
   final int id;
@@ -14,6 +17,9 @@ class Artwork {
   final String? dateLabel;
   final Uri? imageUri;
   final double? imageAspectRatio;
+  final String? technique;
+  final String? description;
+  final String? creditLine;
 
   static Artwork? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
@@ -32,6 +38,9 @@ class Artwork {
       dateLabel: _nonBlankText(json['creation_date']),
       imageUri: _webImageUri(webImage),
       imageAspectRatio: _imageAspectRatio(webImage),
+      technique: _nonBlankText(json['technique']),
+      description: _nonBlankText(json['description']),
+      creditLine: _nonBlankText(json['creditline']),
     );
   }
 

@@ -33,33 +33,6 @@ class CollectionSection extends StatelessWidget {
 
     return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(sidePadding, 26, sidePadding, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    galleryState.isBrowsing
-                        ? 'Explore the collection'
-                        : 'Results for “${galleryState.query}”',
-                    style: AppTheme.collectionHeading,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  galleryState.isBrowsing
-                      ? 'Cleveland Museum of Art'
-                      : 'The museum searches titles, artists, and other catalogue '
-                            'text, including descriptions and inscriptions.',
-                  style: AppTheme.heroBody,
-                ),
-              ],
-            ),
-          ),
-        ),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: sidePadding, vertical: 24),
           sliver: MasonryArtworkGrid(artworks: page.artworks, columns: columns),

@@ -5,13 +5,11 @@ import '../../../../theme/app_theme.dart';
 class GalleryIntro extends StatefulWidget {
   const GalleryIntro({
     super.key,
-    required this.searchLocked,
     required this.onSearch,
     required this.onExplore,
   });
 
-  final bool searchLocked;
-  final ValueChanged<String> onSearch;
+  final Future<void> Function(String query) onSearch;
   final VoidCallback onExplore;
 
   @override
@@ -20,6 +18,8 @@ class GalleryIntro extends StatefulWidget {
 
 class _GalleryIntroState extends State<GalleryIntro> {
   final _searchController = TextEditingController();
+  int _searchSubmission = 0;
+  bool _isSearching = false;
 
   @override
   void dispose() {
@@ -28,8 +28,29 @@ class _GalleryIntroState extends State<GalleryIntro> {
   }
 
   void _clearSearch() {
-    setState(_searchController.clear);
+    _searchSubmission++;
+    setState(() {
+      _searchController.clear();
+      _isSearching = false;
+    });
     widget.onSearch('');
+  }
+
+  Future<void> _submitSearch(String query) async {
+    final submittedQuery = query.trim();
+    final submission = ++_searchSubmission;
+    setState(() => _isSearching = true);
+    await widget.onSearch(submittedQuery);
+    if (!mounted || submission != _searchSubmission) return;
+
+    setState(() => _isSearching = false);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted ||
+        submission != _searchSubmission ||
+        _searchController.text.trim() != submittedQuery) {
+      return;
+    }
+    widget.onExplore();
   }
 
   @override
@@ -88,30 +109,23 @@ class _GalleryIntroState extends State<GalleryIntro> {
                     const SizedBox(height: 20),
                     TextField(
                       controller: _searchController,
-                      readOnly: widget.searchLocked,
                       style: AppTheme.heroControl,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          color: AppTheme.heroSand,
-                        ),
                         suffixIcon: _searchController.text.isEmpty
                             ? null
                             : IconButton(
                                 tooltip: 'Clear search',
                                 icon: const Icon(Icons.close),
-                                onPressed: widget.searchLocked
-                                    ? null
-                                    : _clearSearch,
+                                onPressed: _clearSearch,
                               ),
                         constraints: const BoxConstraints(minHeight: 56),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 15,
                         ),
-                        labelText: 'Search Monet, Hurd, or landscapes…',
-                        floatingLabelBehavior: FloatingLabelBehavior.never,
+                        labelText: 'Search the collection',
+                        hintText: 'Try Monet or landscapes',
                         labelStyle: AppTheme.heroControl.copyWith(
                           color: AppTheme.heroSand,
                         ),
@@ -126,20 +140,47 @@ class _GalleryIntroState extends State<GalleryIntro> {
                         ),
                       ),
                       onChanged: (_) => setState(() {}),
-                      onSubmitted: widget.onSearch,
+                      onSubmitted: _submitSearch,
                     ),
                     const SizedBox(height: 12),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.heroTerracotta,
-                        foregroundColor: AppTheme.onInkStrong,
-                        minimumSize: const Size(0, 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        textStyle: AppTheme.heroControl,
-                      ),
-                      onPressed: widget.onExplore,
-                      child: const Text('Explore the collection ↓'),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.heroTerracotta,
+                            foregroundColor: AppTheme.onInkStrong,
+                            minimumSize: const Size(0, 52),
+                            textStyle: AppTheme.heroControl,
+                          ),
+                          onPressed: () =>
+                              _submitSearch(_searchController.text),
+                          icon: const Icon(Icons.search),
+                          label: const Text('Search'),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.heroSoftIvory,
+                            minimumSize: const Size(0, 48),
+                          ),
+                          onPressed: widget.onExplore,
+                          child: const Text('Explore the collection ↓'),
+                        ),
+                      ],
                     ),
+                    if (_isSearching)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: const Text(
+                            'Searching…',
+                            style: AppTheme.heroBody,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

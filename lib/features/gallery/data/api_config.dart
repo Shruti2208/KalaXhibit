@@ -4,7 +4,8 @@ class ApiConfig {
   static const host = 'openaccess-api.clevelandart.org';
   static const openAccessUrl = 'https://www.clevelandart.org/open-access-api';
   static const artworksPath = '/api/artworks/';
-  static const artworkFields = 'id,title,creation_date,creators,images';
+  static const artworkFields =
+      'id,title,creation_date,creators,images,technique,description,creditline';
 
   static const defaultPageSize = 12;
   static const maximumPageSize = 1000;
